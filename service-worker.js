@@ -1,39 +1,52 @@
-const CACHE = 'menja-v2';
-const FILES = [
-  './',
-  './index.html',
-  './manifest.json',
-  './style.css',
-  './script.js',
-  './icon.png'
-];
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => cache.addAll(FILES))
-      .then(() => self.skipWaiting())
-  );
+const CACHE='menja-v3';
+const CORE=['./','./index.html','./style.css','./script.js','./manifest.json'];
+const ICONS=['./icon.png'];
+// Core files are cached one by one: cache.addAll() is atomic, so one slow or
+// failed file (the old code included 1MB+ icons) rejected the whole install
+// and left the installed app with no offline cache at all.
+self.addEventListener('install',e=>{
+  e.waitUntil((async()=>{
+    const c=await caches.open(CACHE);
+    await Promise.all(CORE.map(async u=>{
+      const res=await fetch(u,{cache:'reload'});
+      if(!res.ok) throw new Error('precache '+u+' '+res.status);
+      await c.put(u,res);
+    }));
+    // Icons are best-effort only; they must never block offline use.
+    await Promise.allSettled(ICONS.map(u=>c.add(u)));
+    await self.skipWaiting();
+  })());
 });
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+self.addEventListener('activate',e=>{
+  e.waitUntil((async()=>{
+    const keys=await caches.keys();
+    await Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
-
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then(cached => {
-      const network = fetch(event.request).then(response => {
-        const copy = response.clone();
-        if (response.ok) caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
-        return response;
-      }).catch(() => cached || caches.match('./index.html'));
-      return cached || network;
-    })
-  );
+self.addEventListener('fetch',e=>{
+  const req=e.request;
+  if(req.method!=='GET') return;
+  const url=new URL(req.url);
+  if(url.origin!==self.location.origin) return;
+  e.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    const cached=await cache.match(req,{ignoreSearch:true});
+    if(cached){
+      // Refresh in the background so the next open gets the newest version.
+      e.waitUntil(fetch(req).then(res=>{ if(res.ok) return cache.put(req,res); }).catch(()=>{}));
+      return cached;
+    }
+    try{
+      const res=await fetch(req);
+      if(res.ok) e.waitUntil(cache.put(req,res.clone()));
+      return res;
+    }catch(err){
+      if(req.mode==='navigate'){
+        const shell=await cache.match('./index.html')||await cache.match('./');
+        if(shell) return shell;
+      }
+      throw err;
+    }
+  })());
 });
