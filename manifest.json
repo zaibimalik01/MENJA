@@ -1,15 +1,30 @@
 {
   "name": "MENJA",
   "short_name": "MENJA",
-  "id": "./",
-  "start_url": "./index.html",
-  "scope": "./",
+  "id": "/MENJA/",
+  "start_url": "/MENJA/",
+  "scope": "/MENJA/",
   "display": "standalone",
   "background_color": "#03030f",
   "theme_color": "#2c3f51",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
